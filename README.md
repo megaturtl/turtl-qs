@@ -43,7 +43,9 @@ The battery widget cycles only the profiles reported by the daemon and shows
 a change only after the daemon reports the new active profile.
 
 For weather, the host must run GeoClue and grant access to the `turtl-qs`
-desktop ID.
+desktop ID. Automatic requests send coordinates rounded to a 0.05° grid
+(at most about 4 km from the fix) to Open-Meteo. Clicking the weather widget
+opens Windy with a more precise location.
 
 ## Monitors
 

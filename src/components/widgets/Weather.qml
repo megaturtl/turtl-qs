@@ -11,15 +11,12 @@ Item {
     property var current: null
     property var updatedAt: null
     property var request: null
-    property string place: ""
-    property string placeKey: ""
 
     // GET a JSON url and call back with the parsed object, or null on any failure.
     function get(url, callback) {
         const xhr = new XMLHttpRequest();
         xhr.open("GET", url);
         xhr.setRequestHeader("User-Agent", "turtl-qs");
-        xhr.setRequestHeader("Accept-Language", "en");
         xhr.onreadystatechange = () => {
             if (xhr.readyState !== XMLHttpRequest.DONE)
                 return;
@@ -45,11 +42,9 @@ Item {
         if (request)
             return;
 
-        const {
-            latitude,
-            longitude
-        } = coordinates;
-        lookupPlace(coordinates);
+        // A 0.05° grid shifts the lookup by at most about 4 km.
+        const latitude = Math.round(coordinates.latitude * 20) / 20;
+        const longitude = Math.round(coordinates.longitude * 20) / 20;
 
         const xhr = get(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code,is_day&temperature_unit=celsius`, data => {
             if (root.request !== xhr)
@@ -62,24 +57,6 @@ Item {
         });
         request = xhr;
         requestTimeout.start();
-    }
-
-    // Looks up the suburb only when location has moved by around 100m
-    function lookupPlace(coordinates) {
-        const key = `${coordinates.latitude.toFixed(3)},${coordinates.longitude.toFixed(3)}`;
-        if (key === placeKey)
-            return;
-        placeKey = key;
-        place = "";
-
-        get(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&lat=${coordinates.latitude}&lon=${coordinates.longitude}`, data => {
-            if (key !== root.placeKey)
-                return;
-            const address = data?.address;
-            root.place = address ? address.suburb || address.city_district || address.town || address.village || address.city || "" : "";
-            if (!root.place)
-                root.placeKey = ""; // retry on the next fetch
-        });
     }
 
     // Uses the last known fix for an instant update, or asks for a new one.
@@ -138,7 +115,7 @@ Item {
 
     Shell.BarTooltip {
         target: mouse
-        text: [root.place, root.updatedAt ? "Updated at " + Qt.formatTime(root.updatedAt, "HH:mm") : ""].filter(line => line).concat(["────────────────", "Left · view forecast", "Middle · refresh"]).join("\n")
+        text: (root.updatedAt ? "Updated at " + Qt.formatTime(root.updatedAt, "HH:mm") + "\n────────────────\n" : "") + "Left · view forecast\nMiddle · refresh"
         hovered: mouse.containsMouse
     }
 
