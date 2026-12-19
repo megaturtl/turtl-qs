@@ -12,6 +12,7 @@ in {
 
   programs.quickshell = {
     enable = lib.mkDefault true;
+    package = lib.mkDefault (import ./quickshell.nix {inherit pkgs;});
     configs.default = lib.mkDefault ./src;
     activeConfig = lib.mkDefault "default";
   };

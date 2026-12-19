@@ -42,6 +42,9 @@ locker separately. On Niri, the native `niri` client must be on the session PATH
 The battery widget cycles only the profiles reported by the daemon and shows
 a change only after the daemon reports the new active profile.
 
+For weather, the host must run GeoClue and grant access to the `turtl-qs`
+desktop ID.
+
 ## Monitors
 
 The bar uses the first monitor available at startup. If you disconnect that

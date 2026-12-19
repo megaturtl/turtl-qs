@@ -21,6 +21,11 @@
     treefmtEval =
       forEachSystem (system:
         treefmt-nix.lib.evalModule nixpkgs.legacyPackages.${system} ./treefmt.nix);
+
+    # Quickshell plus everything the bar shells out to.
+    runtimeFor = pkgs:
+      [(import ./quickshell.nix {inherit pkgs;})]
+      ++ import ./runtime-packages.nix {inherit pkgs;};
   in {
     # Installable from a NixOS / home-manager flake.
     homeModules.default = import ./home-module.nix;
@@ -34,19 +39,17 @@
 
     devShells = forEachSystem (system: let
       pkgs = nixpkgs.legacyPackages.${system};
-      runtimePackages = import ./runtime-packages.nix {inherit pkgs;};
     in {
       default = pkgs.mkShellNoCC {
-        packages = [pkgs.python3 pkgs.qt6.qtdeclarative pkgs.quickshell] ++ runtimePackages;
+        packages = [pkgs.python3 pkgs.qt6.qtdeclarative] ++ runtimeFor pkgs;
       };
     });
 
     apps = forEachSystem (system: let
       pkgs = nixpkgs.legacyPackages.${system};
-      runtimePackages = import ./runtime-packages.nix {inherit pkgs;};
       runner = pkgs.writeShellApplication {
         name = "run-quickshell";
-        runtimeInputs = [pkgs.quickshell] ++ runtimePackages;
+        runtimeInputs = runtimeFor pkgs;
         text = ''
           exec quickshell --path ${./src} "$@"
         '';
@@ -54,7 +57,7 @@
     in {
       default = {
         type = "app";
-        program = "${runner}/bin/run-quickshell";
+        program = nixpkgs.lib.getExe runner;
       };
     });
   };
