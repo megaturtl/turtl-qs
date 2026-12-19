@@ -138,7 +138,7 @@ Item {
 
     Shell.BarTooltip {
         target: mouse
-        text: [root.place, root.updatedAt ? "Updated " + Qt.formatTime(root.updatedAt, "h:mm AP") : ""].filter(line => line).concat(["────────────────", "Left · view forecast", "Middle · refresh"]).join("\n")
+        text: [root.place, root.updatedAt ? "Updated at " + Qt.formatTime(root.updatedAt, "HH:mm") : ""].filter(line => line).concat(["────────────────", "Left · view forecast", "Middle · refresh"]).join("\n")
         hovered: mouse.containsMouse
     }
 
