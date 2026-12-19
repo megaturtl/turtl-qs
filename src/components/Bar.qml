@@ -53,6 +53,7 @@ Item {
             active: SessionTools.has("swaync-client")
             sourceComponent: Widgets.Notifications {}
         }
+        Widgets.Weather {}
         Widgets.Clock {}
         Widgets.Tray {}
     }
