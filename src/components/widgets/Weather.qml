@@ -59,12 +59,8 @@ Item {
         requestTimeout.start();
     }
 
-    // Uses the last known fix for an instant update, or asks for a new one.
     function refresh() {
-        const coordinates = Shell.LocationService.coordinates;
-        if (coordinates)
-            fetchWeather(coordinates);
-        else
+        if (!request)
             Shell.LocationService.refresh();
     }
 
@@ -137,8 +133,7 @@ Item {
         repeat: true
         running: true
         triggeredOnStart: true
-        onTriggered: if (!root.request)
-            Shell.LocationService.refresh()
+        onTriggered: root.refresh()
     }
 
     Component.onDestruction: root.cancelRequest()
