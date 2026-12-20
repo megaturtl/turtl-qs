@@ -15,9 +15,9 @@ Item {
     property int hyprlandToplevelRevision: 0
     property int desktopEntriesRevision: 0
     property var windowIcons: ({})
-    readonly property var uniqueXwaylandPids: {
-        const unique = new Set();
-        if (isNiri)
+    readonly property var uniqueXwaylandClients: {
+        const unique = {};
+        if (isNiri || !Quickshell.env("DISPLAY"))
             return unique;
         const seen = new Set();
         for (const window of Hyprland.toplevels.values) {
@@ -25,10 +25,10 @@ Item {
             if (!ipc?.xwayland || !ipc.pid)
                 continue;
             if (seen.has(ipc.pid))
-                unique.delete(ipc.pid);
+                delete unique[ipc.pid];
             else {
                 seen.add(ipc.pid);
-                unique.add(ipc.pid);
+                unique[ipc.pid] = [window.address, ipc["class"]];
             }
         }
         return unique;
@@ -48,10 +48,7 @@ Item {
             workspaceIds = next;
     }
 
-    Component.onCompleted: {
-        recomputeWorkspaceIds();
-        refreshWindowIcons();
-    }
+    Component.onCompleted: recomputeWorkspaceIds()
 
     Connections {
         target: Hyprland.workspaces
@@ -81,10 +78,7 @@ Item {
     Timer {
         id: hyprlandToplevelRevisionTimer
         interval: 50
-        onTriggered: {
-            root.hyprlandToplevelRevision++;
-            root.refreshWindowIcons();
-        }
+        onTriggered: root.hyprlandToplevelRevision++
     }
 
     Connections {
@@ -148,7 +142,7 @@ Item {
     }
 
     function iconFor(client) {
-        if (client.xwayland && uniqueXwaylandPids.has(client.pid)) {
+        if (client.xwayland && uniqueXwaylandClients[client.pid]) {
             const icon = windowIcons[String(client.pid)];
             if (icon && icon.wmClass === client.wmClass)
                 return icon.source;
@@ -211,18 +205,30 @@ Item {
         }
     }
 
-    function refreshWindowIcons() {
-        if (!isNiri && Quickshell.env("DISPLAY") && !windowIconsProcess.running)
-            windowIconsProcess.running = true;
+    Timer {
+        interval: 50
+        running: !windowIconsProcess.running && windowIconsProcess.clientKey !== windowIconsProcess.scanKey
+        onTriggered: {
+            windowIconsProcess.scanKey = windowIconsProcess.clientKey;
+            if (windowIconsProcess.scanKey === "{}")
+                root.windowIcons = ({});
+            else
+                windowIconsProcess.running = true;
+        }
     }
 
     Process {
         id: windowIconsProcess
+        // Numeric PID keys keep the snapshot independent of toplevel order.
+        readonly property string clientKey: JSON.stringify(root.uniqueXwaylandClients)
+        property string scanKey: "{}"
         command: ["turtl-window-icons"]
         stdout: StdioCollector {
             id: iconOutput
         }
         onExited: (code, status) => {
+            if (scanKey !== clientKey)
+                return;
             try {
                 root.windowIcons = code === 0 && status === 0 ? JSON.parse(iconOutput.text) : {};
             } catch (_) {
