@@ -15,6 +15,7 @@ Primitives.WidgetShell {
     readonly property bool charging: batteryPresent && battery.state === UPowerDeviceState.Charging
     readonly property int percentage: batteryPresent ? Math.round(battery.percentage * 100) : 0
     readonly property color labelColor: charging ? Shell.Theme.green : percentage <= 15 ? Shell.Theme.red : percentage <= 30 ? Shell.Theme.peach : Shell.Theme.text
+    readonly property bool canQueryProfiles: batteryPresent && Shell.SessionTools.has("powerprofilesctl")
 
     visible: batteryPresent
     implicitHeight: batteryPresent ? Shell.Theme.widgetHeight : 0
@@ -41,8 +42,6 @@ Primitives.WidgetShell {
     }
 
     function formatTime(seconds) {
-        if (seconds <= 0)
-            return "";
         const hours = Math.floor(seconds / 3600);
         const minutes = Math.floor((seconds % 3600) / 60);
         return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
@@ -73,7 +72,7 @@ Primitives.WidgetShell {
     }
 
     function refreshProfile() {
-        if (batteryPresent && Shell.SessionTools.has("powerprofilesctl") && !profileQuery.running && !profileSet.running)
+        if (canQueryProfiles && !profileQuery.running && !profileSet.running)
             profileQuery.running = true;
     }
 
@@ -121,7 +120,7 @@ Primitives.WidgetShell {
 
     Timer {
         interval: Shell.Theme.batteryPollInterval
-        running: root.batteryPresent && Shell.SessionTools.has("powerprofilesctl")
+        running: root.canQueryProfiles
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refreshProfile()

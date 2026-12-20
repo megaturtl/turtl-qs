@@ -76,7 +76,6 @@ Primitives.WidgetShell {
 
     Column {
         anchors.fill: parent
-        spacing: 0
 
         Item {
             width: parent.width
@@ -101,42 +100,33 @@ Primitives.WidgetShell {
                 height: titleLabel.implicitHeight
                 clip: true
 
-                readonly property string trackText: root.player ? [root.player.trackArtist, root.player.trackTitle].filter(Boolean).join(" - ") : ""
+                readonly property real overflow: titleLabel.implicitWidth - width
 
                 Primitives.ThemeText {
                     id: titleLabel
-                    y: 0
-                    text: marquee.trackText
+                    text: root.player ? [root.player.trackArtist, root.player.trackTitle].filter(Boolean).join(" - ") : ""
                     color: Shell.Theme.pink
-                    elide: Text.ElideRight
-                    width: Math.max(implicitWidth, marquee.width)
-                }
+                    onTextChanged: x = 0
 
-                SequentialAnimation {
-                    id: marqueeAnimation
-                    running: marquee.trackText.length > 0 && titleLabel.implicitWidth > marquee.width
-                    loops: Animation.Infinite
-                    PauseAnimation {
-                        duration: 1200
-                    }
-                    NumberAnimation {
-                        target: titleLabel
-                        property: "x"
-                        to: -(titleLabel.implicitWidth - marquee.width)
-                        duration: Math.max(1, (titleLabel.implicitWidth - marquee.width) * 50)
-                    }
-                    PauseAnimation {
-                        duration: 1200
-                    }
-                    NumberAnimation {
-                        target: titleLabel
-                        property: "x"
-                        to: 0
-                        duration: Math.max(1, (titleLabel.implicitWidth - marquee.width) * 50)
+                    SequentialAnimation on x {
+                        running: titleLabel.text.length > 0 && marquee.overflow > 0
+                        loops: Animation.Infinite
+                        PauseAnimation {
+                            duration: 1200
+                        }
+                        NumberAnimation {
+                            to: -marquee.overflow
+                            duration: Math.max(1, marquee.overflow * 50)
+                        }
+                        PauseAnimation {
+                            duration: 1200
+                        }
+                        NumberAnimation {
+                            to: 0
+                            duration: Math.max(1, marquee.overflow * 50)
+                        }
                     }
                 }
-
-                onTrackTextChanged: titleLabel.x = 0
             }
 
             Primitives.ThemeText {

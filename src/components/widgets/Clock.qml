@@ -7,42 +7,31 @@ Primitives.WidgetShell {
 
     contentWidth: label.implicitWidth
     hovered: containsMouse && !calendar.visible
-    tooltipText: root.longTime
+    tooltipText: Qt.formatDateTime(now, "HH:mm:ss · ddd MMM dd")
     onClicked: {
-        root.updateTime();
+        root.now = new Date();
         calendar.visible = !calendar.visible;
     }
 
-    property string shortTime: ""
-    property string longTime: ""
-    property date today: new Date()
-
-    function updateTime() {
-        const now = new Date();
-        shortTime = Qt.formatDateTime(now, "HH:mm · ddd MMM dd");
-        longTime = Qt.formatDateTime(now, "HH:mm:ss · ddd MMM dd");
-        if (today.getFullYear() !== now.getFullYear() || today.getMonth() !== now.getMonth() || today.getDate() !== now.getDate())
-            today = now;
-    }
+    property date now: new Date()
 
     Primitives.ThemeText {
         id: label
         anchors.centerIn: parent
-        text: root.shortTime
+        text: Qt.formatDateTime(root.now, "HH:mm · ddd MMM dd")
         color: Shell.Theme.lavender
     }
 
     ClockCalendar {
         id: calendar
         target: root
-        today: root.today
+        today: new Date(root.now.getFullYear(), root.now.getMonth(), root.now.getDate())
     }
 
     Timer {
         interval: Shell.Theme.clockInterval
         repeat: true
         running: true
-        triggeredOnStart: true
-        onTriggered: root.updateTime()
+        onTriggered: root.now = new Date()
     }
 }
