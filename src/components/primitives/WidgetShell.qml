@@ -1,14 +1,17 @@
 import QtQuick
 import ".." as Shell
 
-Item {
+MouseArea {
     id: root
 
-    property bool hovered: false
-    property Item tooltipTarget: null
+    property bool hovered: containsMouse
+    property real contentWidth: 0
     property string tooltipText: ""
     property alias bubble: bubbleItem
-    default property alias content: bubbleItem.data
+
+    hoverEnabled: true
+    implicitWidth: visible ? contentWidth + 2 * Shell.Theme.bubblePadding : 0
+    implicitHeight: Shell.Theme.widgetHeight
 
     Bubble {
         id: bubbleItem
@@ -17,7 +20,7 @@ Item {
     }
 
     Shell.BarTooltip {
-        target: root.tooltipTarget
+        target: root
         text: root.tooltipText
         hovered: root.hovered
     }

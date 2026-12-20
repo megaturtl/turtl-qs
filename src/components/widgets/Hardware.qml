@@ -3,15 +3,11 @@ import Quickshell.Io
 import ".." as Shell
 import "../primitives" as Primitives
 
-Item {
+Primitives.WidgetShell {
     id: root
 
-    implicitWidth: content.implicitWidth + Shell.Theme.bubblePadding * 2
-    implicitHeight: Shell.Theme.widgetHeight
-    Primitives.Bubble {
-        anchors.fill: parent
-        hovered: mouse.containsMouse
-    }
+    contentWidth: content.implicitWidth
+    tooltipText: root.formatCores() + "\n" + Shell.Theme.tooltipSeparator + "\nRAM:  " + Shell.Theme.formatBytes(root.memUsed) + " / " + Shell.Theme.formatBytes(root.memTotal) + "\nSwap: " + Shell.Theme.formatBytes(root.swapUsed) + " / " + Shell.Theme.formatBytes(root.swapTotal)
 
     property int overall: 0
     property var cores: []
@@ -152,17 +148,6 @@ Item {
             text: " " + root.pad3(root.memPercent) + "%"
             color: Shell.Theme.blue
         }
-    }
-
-    MouseArea {
-        id: mouse
-        anchors.fill: parent
-        hoverEnabled: true
-    }
-    Shell.BarTooltip {
-        target: mouse
-        text: root.formatCores() + "\n" + Shell.Theme.tooltipSeparator + "\nRAM:  " + Shell.Theme.formatBytes(root.memUsed) + " / " + Shell.Theme.formatBytes(root.memTotal) + "\nSwap: " + Shell.Theme.formatBytes(root.swapUsed) + " / " + Shell.Theme.formatBytes(root.swapTotal)
-        hovered: mouse.containsMouse
     }
 
     FileView {

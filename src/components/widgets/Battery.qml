@@ -4,7 +4,7 @@ import Quickshell.Services.UPower
 import ".." as Shell
 import "../primitives" as Primitives
 
-Item {
+Primitives.WidgetShell {
     id: root
 
     readonly property var battery: UPower.displayDevice
@@ -16,9 +16,18 @@ Item {
     readonly property int percentage: batteryPresent ? Math.round(battery.percentage * 100) : 0
     readonly property color labelColor: charging ? Shell.Theme.green : percentage <= 15 ? Shell.Theme.red : percentage <= 30 ? Shell.Theme.peach : Shell.Theme.text
 
-    implicitWidth: batteryPresent ? bubble.implicitWidth : 0
-    implicitHeight: batteryPresent ? bubble.implicitHeight : 0
     visible: batteryPresent
+    implicitHeight: batteryPresent ? Shell.Theme.widgetHeight : 0
+    contentWidth: content.implicitWidth
+    tooltipText: {
+        if (!root.batteryPresent)
+            return "";
+        const time = root.charging ? (root.battery.timeToFull > 0 ? `Full in ${root.formatTime(root.battery.timeToFull)}` : "Charging") : (root.battery.timeToEmpty > 0 ? `${root.formatTime(root.battery.timeToEmpty)} remaining` : "");
+        const profile = root.profileAvailable ? `Profile: ${root.activeProfile}` : "";
+        const power = root.formatPower(root.battery.changeRate, root.battery.state);
+        return [`Battery: ${root.percentage}%`, time, power, profile].filter(line => line.length > 0).join("\n");
+    }
+    onClicked: root.cycleProfile()
 
     readonly property var batteryIcons: ["󰂃", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
 
@@ -76,47 +85,21 @@ Item {
             profileSet.exec(["powerprofilesctl", "set", profiles[(profiles.indexOf(activeProfile) + 1) % profiles.length]]);
     }
 
-    Primitives.Bubble {
-        id: bubble
-        implicitWidth: content.implicitWidth + Shell.Theme.bubblePadding * 2
-        implicitHeight: Shell.Theme.widgetHeight
-        hovered: mouseArea.containsMouse
+    Row {
+        id: content
+        anchors.centerIn: parent
+        spacing: 4
 
-        Row {
-            id: content
-            anchors.centerIn: parent
-            spacing: 4
-
-            Primitives.ThemeText {
-                text: `${root.batteryIcon(root.percentage, root.charging)} ${root.percentage}%`
-                color: root.labelColor
-            }
-
-            Primitives.ThemeText {
-                visible: root.profileAvailable
-                text: root.profileIcon(root.activeProfile)
-                color: root.labelColor
-            }
+        Primitives.ThemeText {
+            text: `${root.batteryIcon(root.percentage, root.charging)} ${root.percentage}%`
+            color: root.labelColor
         }
 
-        MouseArea {
-            id: mouseArea
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: root.cycleProfile()
+        Primitives.ThemeText {
+            visible: root.profileAvailable
+            text: root.profileIcon(root.activeProfile)
+            color: root.labelColor
         }
-    }
-    Shell.BarTooltip {
-        target: mouseArea
-        text: {
-            if (!root.batteryPresent)
-                return "";
-            const time = root.charging ? (root.battery.timeToFull > 0 ? `Full in ${root.formatTime(root.battery.timeToFull)}` : "Charging") : (root.battery.timeToEmpty > 0 ? `${root.formatTime(root.battery.timeToEmpty)} remaining` : "");
-            const profile = root.profileAvailable ? `Profile: ${root.activeProfile}` : "";
-            const power = root.formatPower(root.battery.changeRate, root.battery.state);
-            return [`Battery: ${root.percentage}%`, time, power, profile].filter(line => line.length > 0).join("\n");
-        }
-        hovered: mouseArea.containsMouse
     }
 
     Process {

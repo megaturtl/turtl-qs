@@ -4,14 +4,19 @@ import Quickshell.Io
 import ".." as Shell
 import "../primitives" as Primitives
 
-Item {
+Primitives.WidgetShell {
     id: root
 
-    implicitWidth: content.implicitWidth + Shell.Theme.bubblePadding * 2
-    implicitHeight: Shell.Theme.widgetHeight
-    Primitives.Bubble {
-        anchors.fill: parent
-        hovered: mouse.containsMouse
+    contentWidth: content.implicitWidth
+    tooltipText: root.snapshot ? root.snapshot.count + " notification" + (root.snapshot.count === 1 ? "" : "s") + "\nDo Not Disturb: " + (root.snapshot.dnd ? "on" : "off") + "\n" + Shell.Theme.tooltipSeparator + "\nLeft · toggle panel\nRight · clear all" : "Waiting for notification state"
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: function (mouse) {
+        if (!root.snapshot)
+            return;
+        if (mouse.button === Qt.LeftButton)
+            Quickshell.execDetached(["swaync-client", "-t", "-sw"]);
+        else if (mouse.button === Qt.RightButton)
+            Quickshell.execDetached(["swaync-client", "-C", "-sw"]);
     }
 
     property var snapshot: null
@@ -41,26 +46,6 @@ Item {
             text: root.snapshot?.count ?? "–"
             color: root.labelColor
         }
-    }
-
-    MouseArea {
-        id: mouse
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        hoverEnabled: true
-        onClicked: function (mouse) {
-            if (!root.snapshot)
-                return;
-            if (mouse.button === Qt.LeftButton)
-                Quickshell.execDetached(["swaync-client", "-t", "-sw"]);
-            else if (mouse.button === Qt.RightButton)
-                Quickshell.execDetached(["swaync-client", "-C", "-sw"]);
-        }
-    }
-    Shell.BarTooltip {
-        target: mouse
-        text: root.snapshot ? root.snapshot.count + " notification" + (root.snapshot.count === 1 ? "" : "s") + "\nDo Not Disturb: " + (root.snapshot.dnd ? "on" : "off") + "\n" + Shell.Theme.tooltipSeparator + "\nLeft · toggle panel\nRight · clear all" : "Waiting for notification state"
-        hovered: mouse.containsMouse
     }
 
     Process {

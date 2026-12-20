@@ -2,11 +2,20 @@ import QtQuick
 import ".." as Shell
 import "../primitives" as Primitives
 
-Item {
+Primitives.WidgetShell {
     id: root
 
-    implicitWidth: current ? weatherText.implicitWidth + Shell.Theme.bubblePadding * 2 : 0
-    implicitHeight: Shell.Theme.widgetHeight
+    visible: current !== null
+    contentWidth: label.implicitWidth
+    tooltipText: (root.updatedAt ? "Updated at " + Qt.formatTime(root.updatedAt, "HH:mm") + "\n" + Shell.Theme.tooltipSeparator + "\n" : "") + "Left · view forecast\nMiddle · refresh"
+    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+    cursorShape: Qt.PointingHandCursor
+    onClicked: function (mouse) {
+        if (mouse.button === Qt.MiddleButton)
+            root.refresh();
+        else
+            root.openForecast();
+    }
 
     property var current: null
     property var updatedAt: null
@@ -81,38 +90,11 @@ Item {
         xhr?.abort();
     }
 
-    Primitives.Bubble {
-        anchors.fill: parent
-        visible: root.current !== null
-        hovered: mouse.containsMouse
-    }
-
     Primitives.ThemeText {
-        id: weatherText
+        id: label
         anchors.centerIn: parent
-        visible: root.current !== null
         text: root.current ? Shell.Theme.weatherIcon(root.current.weather_code, root.current.is_day) + " " + Math.round(root.current.temperature_2m) + "°C" : ""
         color: Shell.Theme.sky
-    }
-
-    MouseArea {
-        id: mouse
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: function (mouse) {
-            if (mouse.button === Qt.MiddleButton)
-                root.refresh();
-            else
-                root.openForecast();
-        }
-    }
-
-    Shell.BarTooltip {
-        target: mouse
-        text: (root.updatedAt ? "Updated at " + Qt.formatTime(root.updatedAt, "HH:mm") + "\n" + Shell.Theme.tooltipSeparator + "\n" : "") + "Left · view forecast\nMiddle · refresh"
-        hovered: mouse.containsMouse
     }
 
     Connections {

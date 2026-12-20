@@ -2,11 +2,16 @@ import QtQuick
 import ".." as Shell
 import "../primitives" as Primitives
 
-Item {
+Primitives.WidgetShell {
     id: root
 
-    implicitWidth: clockText.implicitWidth + Shell.Theme.bubblePadding * 2
-    implicitHeight: Shell.Theme.widgetHeight
+    contentWidth: label.implicitWidth
+    hovered: containsMouse && !calendar.visible
+    tooltipText: root.longTime
+    onClicked: {
+        root.updateTime();
+        calendar.visible = !calendar.visible;
+    }
 
     property string shortTime: ""
     property string longTime: ""
@@ -19,33 +24,17 @@ Item {
         if (today.getFullYear() !== now.getFullYear() || today.getMonth() !== now.getMonth() || today.getDate() !== now.getDate())
             today = now;
     }
-    Primitives.WidgetShell {
-        anchors.fill: parent
-        hovered: mouse.containsMouse && !calendar.visible
-        tooltipTarget: mouse
-        tooltipText: root.longTime
 
-        Primitives.ThemeText {
-            id: clockText
-            anchors.centerIn: parent
-            text: root.shortTime
-            color: Shell.Theme.lavender
-        }
-
-        MouseArea {
-            id: mouse
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: {
-                root.updateTime();
-                calendar.visible = !calendar.visible;
-            }
-        }
+    Primitives.ThemeText {
+        id: label
+        anchors.centerIn: parent
+        text: root.shortTime
+        color: Shell.Theme.lavender
     }
 
     ClockCalendar {
         id: calendar
-        target: mouse
+        target: root
         today: root.today
     }
 

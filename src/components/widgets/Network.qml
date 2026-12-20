@@ -4,7 +4,7 @@ import Quickshell.Networking
 import ".." as Shell
 import "../primitives" as Primitives
 
-Item {
+Primitives.WidgetShell {
     id: root
 
     property var devices: Networking.devices ? Networking.devices.values : []
@@ -23,8 +23,17 @@ Item {
     property double previousSampleMs: 0
     property string addressRequestInterface: ""
 
-    implicitWidth: bubble.implicitWidth
-    implicitHeight: bubble.implicitHeight
+    contentWidth: label.implicitWidth
+    tooltipText: {
+        if (root.connectionType === "wired")
+            return root.ipAddress.length > 0 ? `${root.interfaceName}\n${root.ipAddress}` : root.interfaceName;
+        const network = root.connectedNetwork;
+        if (!network)
+            return "Not connected";
+        const signal = Math.round(network.signalStrength * 100);
+        const ipLine = root.ipAddress.length > 0 ? `\nIP: ${root.ipAddress}` : "";
+        return `${network.name} · ${root.interfaceName}${ipLine}\nSignal: ${signal}%`;
+    }
 
     function findConnectedDevice(name) {
         if (!name)
@@ -163,48 +172,18 @@ Item {
         refreshTraffic();
     }
 
-    Primitives.Bubble {
-        id: bubble
-        implicitWidth: content.implicitWidth + Shell.Theme.bubblePadding * 2
-        implicitHeight: Shell.Theme.widgetHeight
-        hovered: mouseArea.containsMouse
-
-        Primitives.ThemeText {
-            id: content
-            anchors.centerIn: parent
-            text: {
-                if (root.connectionType === "wired")
-                    return "󰈀 LAN";
-                if (root.connectionType === "offline")
-                    return "󰤭 Offline";
-
-                const network = root.connectedNetwork;
-                return network ? `${root.wifiIcon(network.signalStrength)}  ⇣ ${root.formatSpeed(root.rxRate)} ⇡ ${root.formatSpeed(root.txRate)}` : "󰤭 Offline";
-            }
-            color: root.connectionType === "wired" ? Shell.Theme.teal : root.connectionType === "offline" ? Shell.Theme.red : Shell.Theme.teal
-        }
-
-        MouseArea {
-            id: mouseArea
-            anchors.fill: parent
-            hoverEnabled: true
-        }
-    }
-    Shell.BarTooltip {
-        target: mouseArea
+    Primitives.ThemeText {
+        id: label
+        anchors.centerIn: parent
         text: {
-            if (root.connectionType === "offline")
-                return "Not connected";
             if (root.connectionType === "wired")
-                return root.ipAddress.length > 0 ? `${root.interfaceName}\n${root.ipAddress}` : root.interfaceName;
+                return "󰈀 LAN";
             const network = root.connectedNetwork;
             if (!network)
-                return "Not connected";
-            const signal = Math.round(network.signalStrength * 100);
-            const ipLine = root.ipAddress.length > 0 ? `\nIP: ${root.ipAddress}` : "";
-            return `${network.name} · ${root.interfaceName}${ipLine}\nSignal: ${signal}%`;
+                return "󰤭 Offline";
+            return `${root.wifiIcon(network.signalStrength)}  ⇣ ${root.formatSpeed(root.rxRate)} ⇡ ${root.formatSpeed(root.txRate)}`;
         }
-        hovered: mouseArea.containsMouse
+        color: root.connectionType === "offline" ? Shell.Theme.red : Shell.Theme.teal
     }
 
     Process {
