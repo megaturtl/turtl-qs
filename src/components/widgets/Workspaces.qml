@@ -14,8 +14,6 @@ Item {
     readonly property bool isNiri: Quickshell.env("NIRI_SOCKET") !== null
     property int hyprlandToplevelRevision: 0
     property int desktopEntriesRevision: 0
-    property var niriWorkspaces: []
-    property var niriWindows: []
     property var windowIcons: ({})
     readonly property var uniqueXwaylandPids: {
         const unique = new Set();
@@ -37,8 +35,9 @@ Item {
     }
     readonly property string fallbackIcon: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="' + Shell.Theme.text + '" stroke-width="2"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M2 8h20M6 5.5h.01M9 5.5h.01"/></svg>')
     readonly property var niriVisibleWorkspaces: {
-        const focused = niriWorkspaces.find(workspace => workspace.is_focused);
-        return niriWorkspaces.filter(workspace => workspace.output === focused?.output);
+        const workspaces = niriWorkspacesProcess.result;
+        const focused = workspaces.find(workspace => workspace.is_focused);
+        return workspaces.filter(workspace => workspace.output === focused?.output);
     }
     property var workspaceIds: [1, 2, 3, 4, 5]
 
@@ -130,12 +129,16 @@ Item {
         };
     }
 
+    function titleFor(toplevel) {
+        return toplevel.title || desktopEntryFor(hyprlandClient(toplevel).identifiers)?.name || toplevel.lastIpcObject?.["class"] || toplevel.handle?.appId || "Untitled window";
+    }
+
     function clientsFor(id) {
         if (isNiri) {
             const workspace = niriVisibleWorkspaces.find(candidate => candidate.idx === id);
             if (!workspace)
                 return [];
-            return niriWindows.filter(window => window.workspace_id === workspace.id).map(window => ({
+            return niriWindowsProcess.result.filter(window => window.workspace_id === workspace.id).map(window => ({
                         identifiers: [window.app_id ?? ""]
                     }));
         }
@@ -237,32 +240,33 @@ Item {
             niriWindowsProcess.running = true;
     }
 
-    Process {
-        id: niriWorkspacesProcess
-        command: ["niri", "msg", "-j", "workspaces"]
+    component NiriQuery: Process {
+        id: queryProcess
+
+        required property string query
+        property var result: []
+
+        command: ["niri", "msg", "-j", query]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    root.niriWorkspaces = JSON.parse(text);
+                    const data = JSON.parse(text);
+                    queryProcess.result = Array.isArray(data) ? data : [];
                 } catch (_) {
-                    root.niriWorkspaces = [];
+                    queryProcess.result = [];
                 }
             }
         }
     }
 
-    Process {
+    NiriQuery {
+        id: niriWorkspacesProcess
+        query: "workspaces"
+    }
+
+    NiriQuery {
         id: niriWindowsProcess
-        command: ["niri", "msg", "-j", "windows"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.niriWindows = JSON.parse(text);
-                } catch (_) {
-                    root.niriWindows = [];
-                }
-            }
-        }
+        query: "windows"
     }
 
     Timer {
@@ -305,35 +309,23 @@ Item {
                     anchors.centerIn: parent
                     spacing: 4
 
-                    Item {
-                        width: workspaceNumber.implicitWidth
-                        height: Shell.Theme.widgetHeight
-
-                        Primitives.ThemeText {
-                            id: workspaceNumber
-                            anchors.centerIn: parent
-                            text: workspaceBubble.modelData < 0 ? (workspaceBubble.hyprlandWorkspace?.name ?? workspaceBubble.modelData) : workspaceBubble.modelData
-                            color: workspaceBubble.active ? Shell.Theme.base : (workspaceBubble.icons.length ? Shell.Theme.text : Shell.Theme.overlay1)
-                            font.bold: workspaceBubble.active
-                        }
+                    Primitives.ThemeText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: workspaceBubble.modelData < 0 ? (workspaceBubble.hyprlandWorkspace?.name ?? workspaceBubble.modelData) : workspaceBubble.modelData
+                        color: workspaceBubble.active ? Shell.Theme.base : (workspaceBubble.icons.length ? Shell.Theme.text : Shell.Theme.overlay1)
+                        font.bold: workspaceBubble.active
                     }
 
                     Repeater {
                         model: workspaceBubble.icons
 
-                        delegate: Item {
+                        delegate: Image {
                             required property string modelData
                             width: 16
-                            height: Shell.Theme.widgetHeight
-
-                            Image {
-                                anchors.centerIn: parent
-                                width: 16
-                                height: 16
-                                source: modelData
-                                fillMode: Image.PreserveAspectFit
-                                smooth: true
-                            }
+                            height: 16
+                            anchors.verticalCenter: parent.verticalCenter
+                            source: modelData
+                            fillMode: Image.PreserveAspectFit
                         }
                     }
                 }
@@ -353,6 +345,7 @@ Item {
                     hovered: !root.isNiri && mouse.containsMouse
                     revision: root.hyprlandToplevelRevision
                     iconResolver: toplevel => root.iconFor(root.hyprlandClient(toplevel))
+                    titleResolver: toplevel => root.titleFor(toplevel)
                 }
 
                 Shell.BarTooltip {

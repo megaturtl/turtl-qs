@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import ".." as Shell
 import "../primitives" as Primitives
 
@@ -10,6 +9,7 @@ Primitives.BarPopup {
     property bool hovered: false
     property int revision: 0
     required property var iconResolver
+    required property var titleResolver
 
     property real canvasWidth: 224
     property bool hasMonitorGeometry: workspace?.monitor?.width > 0 && workspace?.monitor?.height > 0
@@ -26,31 +26,6 @@ Primitives.BarPopup {
     function workspaceToplevels() {
         root.revision;
         return root.workspace?.toplevels?.values ?? [];
-    }
-
-    function desktopEntryFor(toplevel) {
-        const identifiers = [toplevel.handle?.appId ?? "", toplevel.lastIpcObject?.["class"] ?? ""];
-        for (const identifier of identifiers) {
-            if (!identifier)
-                continue;
-
-            const entry = DesktopEntries.byId(identifier);
-            if (entry)
-                return entry;
-        }
-        for (const identifier of identifiers) {
-            if (!identifier)
-                continue;
-
-            const entry = DesktopEntries.heuristicLookup(identifier);
-            if (entry)
-                return entry;
-        }
-        return null;
-    }
-
-    function titleFor(toplevel) {
-        return toplevel.title || desktopEntryFor(toplevel)?.name || toplevel.lastIpcObject?.["class"] || toplevel.handle?.appId || "Untitled window";
     }
 
     function updateVisibility() {
@@ -76,7 +51,8 @@ Primitives.BarPopup {
         id: workspaceCanvas
         anchors.centerIn: parent
         width: root.canvasWidth
-        height: width * root.monitorHeight / root.monitorWidth
+        readonly property real scaleFactor: width / root.monitorWidth
+        height: root.monitorHeight * scaleFactor
         clip: true
 
         Repeater {
@@ -86,19 +62,13 @@ Primitives.BarPopup {
                 id: windowPreview
                 required property var modelData
 
-                property var toplevelIpc: modelData.lastIpcObject
-                property var toplevelAt: toplevelIpc?.at ?? []
-                property var toplevelSize: toplevelIpc?.size ?? []
-                property real sourceX: toplevelAt.length > 0 ? toplevelAt[0] : root.monitorX
-                property real sourceY: toplevelAt.length > 1 ? toplevelAt[1] : root.monitorY
-                property real sourceWidth: toplevelSize.length > 0 ? toplevelSize[0] : 0
-                property real sourceHeight: toplevelSize.length > 1 ? toplevelSize[1] : 0
+                readonly property var ipc: modelData.lastIpcObject
 
-                x: (sourceX - root.monitorX) * workspaceCanvas.width / root.monitorWidth
-                y: (sourceY - root.monitorY) * workspaceCanvas.height / root.monitorHeight
-                width: sourceWidth * workspaceCanvas.width / root.monitorWidth
-                height: sourceHeight * workspaceCanvas.height / root.monitorHeight
-                visible: sourceWidth > 0 && sourceHeight > 0
+                x: ((ipc?.at?.[0] ?? root.monitorX) - root.monitorX) * workspaceCanvas.scaleFactor
+                y: ((ipc?.at?.[1] ?? root.monitorY) - root.monitorY) * workspaceCanvas.scaleFactor
+                width: (ipc?.size?.[0] ?? 0) * workspaceCanvas.scaleFactor
+                height: (ipc?.size?.[1] ?? 0) * workspaceCanvas.scaleFactor
+                visible: width > 0 && height > 0
                 radius: Shell.Theme.bubbleRadius - 2
                 color: Shell.Theme.surface0
                 clip: true
@@ -124,7 +94,7 @@ Primitives.BarPopup {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.margins: 6
-                        text: root.titleFor(windowPreview.modelData)
+                        text: root.titleResolver(windowPreview.modelData)
                         color: Shell.Theme.text
                         font.pixelSize: 11
                         elide: Text.ElideRight
