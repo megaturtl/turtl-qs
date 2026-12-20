@@ -2,13 +2,10 @@ import QtQuick
 import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.Pipewire
 
 Scope {
     id: root
 
-    readonly property var sink: Pipewire.defaultAudioSink
-    readonly property var sinkAudio: sink?.audio ?? null
     property bool osdVisible: false
     property string osdKind: "volume"
     property real osdValue: 0
@@ -34,8 +31,9 @@ Scope {
     }
 
     function showVolume() {
-        if (sinkAudio)
-            present("volume", sinkAudio.volume, sinkAudio.muted);
+        const audio = AudioService.audio;
+        if (audio)
+            present("volume", audio.volume, audio.muted);
     }
 
     function handleBrightness(valueText, maximumText) {
@@ -63,12 +61,8 @@ Scope {
         onTriggered: root.osdVisible = false
     }
 
-    PwObjectTracker {
-        objects: root.sink ? [root.sink] : []
-    }
-
     Connections {
-        target: root.sinkAudio
+        target: AudioService.audio
 
         function onVolumeChanged() {
             root.showVolume();
