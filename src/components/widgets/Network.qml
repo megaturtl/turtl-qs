@@ -70,17 +70,14 @@ Item {
         return "󰤟";
     }
 
-    function formatSpeed(bytesPerSecond) {
-        function format(value, unit) {
-            const valueText = value >= 100 ? value.toFixed(1) : value.toFixed(2).padStart(5);
-            return `${valueText}${unit}`;
+    function formatSpeed(value) {
+        let unit = 0;
+        while (value >= 1024 && unit < 2) {
+            value /= 1024;
+            unit++;
         }
-
-        if (bytesPerSecond >= 1024 * 1024)
-            return format(bytesPerSecond / 1024 / 1024, "M");
-        if (bytesPerSecond >= 1024)
-            return format(bytesPerSecond / 1024, "K");
-        return format(bytesPerSecond, "B");
+        const text = value >= 100 ? value.toFixed(1) : value.toFixed(2).padStart(5);
+        return text + "BKM"[unit];
     }
 
     function refreshTraffic() {

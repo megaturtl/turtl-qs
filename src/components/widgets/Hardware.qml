@@ -161,7 +161,7 @@ Item {
     }
     Shell.BarTooltip {
         target: mouse
-        text: root.formatCores() + "\n────────────────\nRAM:  " + Shell.Theme.formatBytes(root.memUsed) + " / " + Shell.Theme.formatBytes(root.memTotal) + "\nSwap: " + Shell.Theme.formatBytes(root.swapUsed) + " / " + Shell.Theme.formatBytes(root.swapTotal)
+        text: root.formatCores() + "\n" + Shell.Theme.tooltipSeparator + "\nRAM:  " + Shell.Theme.formatBytes(root.memUsed) + " / " + Shell.Theme.formatBytes(root.memTotal) + "\nSwap: " + Shell.Theme.formatBytes(root.swapUsed) + " / " + Shell.Theme.formatBytes(root.swapTotal)
         hovered: mouse.containsMouse
     }
 

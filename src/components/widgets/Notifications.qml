@@ -15,6 +15,7 @@ Item {
     }
 
     property var snapshot: null
+    readonly property color labelColor: snapshot && !snapshot.dnd ? Shell.Theme.yellow : Shell.Theme.overlay0
 
     function consumeSnapshot(line) {
         try {
@@ -33,12 +34,12 @@ Item {
 
         Primitives.ThemeText {
             text: root.snapshot?.dnd ? "󰂛" : root.snapshot?.count > 0 ? "󰂚" : "󰂜"
-            color: root.snapshot && !root.snapshot.dnd ? Shell.Theme.yellow : Shell.Theme.overlay0
+            color: root.labelColor
         }
 
         Primitives.ThemeText {
             text: root.snapshot?.count ?? "–"
-            color: root.snapshot && !root.snapshot.dnd ? Shell.Theme.yellow : Shell.Theme.overlay0
+            color: root.labelColor
         }
     }
 
@@ -58,7 +59,7 @@ Item {
     }
     Shell.BarTooltip {
         target: mouse
-        text: root.snapshot ? root.snapshot.count + " notification" + (root.snapshot.count === 1 ? "" : "s") + "\nDo Not Disturb: " + (root.snapshot.dnd ? "on" : "off") + "\n────────────────\nLeft · toggle panel\nRight · clear all" : "Waiting for notification state"
+        text: root.snapshot ? root.snapshot.count + " notification" + (root.snapshot.count === 1 ? "" : "s") + "\nDo Not Disturb: " + (root.snapshot.dnd ? "on" : "off") + "\n" + Shell.Theme.tooltipSeparator + "\nLeft · toggle panel\nRight · clear all" : "Waiting for notification state"
         hovered: mouse.containsMouse
     }
 

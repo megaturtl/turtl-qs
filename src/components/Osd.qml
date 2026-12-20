@@ -1,9 +1,11 @@
 import QtQuick
+import "primitives" as Primitives
 
 Item {
     id: root
 
     required property OsdState sharedState
+    readonly property color indicatorColor: sharedState.osdKind === "brightness" ? Theme.yellow : sharedState.osdMuted ? Theme.overlay0 : Theme.sky
 
     implicitWidth: bubble.implicitWidth
     implicitHeight: bubble.implicitHeight
@@ -29,11 +31,10 @@ Item {
             anchors.centerIn: parent
             spacing: 14
 
-            Text {
+            Primitives.ThemeText {
                 width: 22
                 text: root.sharedState.osdKind === "volume" ? Theme.volumeIcon(root.sharedState.osdValue, root.sharedState.osdMuted) : Theme.brightnessIcon(root.sharedState.osdValue)
-                color: root.sharedState.osdKind === "brightness" ? Theme.yellow : root.sharedState.osdMuted ? Theme.overlay0 : Theme.sky
-                font.family: Theme.fontFamily
+                color: root.indicatorColor
                 font.pixelSize: 18
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -50,16 +51,14 @@ Item {
                     width: parent.width * root.sharedState.osdValue
                     height: parent.height
                     radius: height / 2
-                    color: root.sharedState.osdKind === "brightness" ? Theme.yellow : root.sharedState.osdMuted ? Theme.overlay0 : Theme.sky
+                    color: root.indicatorColor
                 }
             }
 
-            Text {
+            Primitives.ThemeText {
                 width: 52
                 text: root.sharedState.osdKind === "volume" && root.sharedState.osdMuted ? "muted" : `${Math.round(root.sharedState.osdValue * 100)}%`
                 color: root.sharedState.osdKind === "volume" && root.sharedState.osdMuted ? Theme.overlay0 : Theme.text
-                font.family: Theme.fontFamily
-                font.pixelSize: 14
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }

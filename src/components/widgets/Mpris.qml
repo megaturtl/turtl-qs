@@ -180,7 +180,7 @@ Item {
     }
     Shell.BarTooltip {
         target: mouse
-        text: root.player ? [root.player.trackTitle, root.player.trackArtist, root.player.trackAlbum, root.trackTime, "────────────────", "Left · play/pause", "Middle · previous", "Right · next", "Scroll · seek 5 seconds"].filter(Boolean).join("\n") : ""
+        text: root.player ? [root.player.trackTitle, root.player.trackArtist, root.player.trackAlbum, root.trackTime, Shell.Theme.tooltipSeparator, "Left · play/pause", "Middle · previous", "Right · next", "Scroll · seek 5 seconds"].filter(Boolean).join("\n") : ""
         hovered: mouse.containsMouse
     }
 }

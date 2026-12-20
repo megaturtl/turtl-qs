@@ -7,49 +7,30 @@ import "../primitives" as Primitives
 Item {
     id: root
 
-    property var battery: UPower.displayDevice
+    readonly property var battery: UPower.displayDevice
     property var profileState: null
     readonly property string activeProfile: profileState?.active ?? ""
     readonly property bool profileAvailable: activeProfile.length > 0
-    property bool batteryPresent: battery && battery.ready && battery.isLaptopBattery && battery.powerSupply && battery.isPresent
-    property bool charging: batteryPresent && battery.state === UPowerDeviceState.Charging
-    property int percentage: batteryPresent ? Math.round(battery.percentage * 100) : 0
+    readonly property bool batteryPresent: battery && battery.ready && battery.isLaptopBattery && battery.powerSupply && battery.isPresent
+    readonly property bool charging: batteryPresent && battery.state === UPowerDeviceState.Charging
+    readonly property int percentage: batteryPresent ? Math.round(battery.percentage * 100) : 0
+    readonly property color labelColor: charging ? Shell.Theme.green : percentage <= 15 ? Shell.Theme.red : percentage <= 30 ? Shell.Theme.peach : Shell.Theme.text
 
     implicitWidth: batteryPresent ? bubble.implicitWidth : 0
     implicitHeight: batteryPresent ? bubble.implicitHeight : 0
     visible: batteryPresent
 
+    readonly property var batteryIcons: ["󰂃", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
+
     function batteryIcon(value, isCharging) {
-        if (isCharging)
-            return "󰂄";
-        if (value >= 90)
-            return "󰁹";
-        if (value >= 80)
-            return "󰂂";
-        if (value >= 70)
-            return "󰂁";
-        if (value >= 60)
-            return "󰂀";
-        if (value >= 50)
-            return "󰁿";
-        if (value >= 40)
-            return "󰁾";
-        if (value >= 30)
-            return "󰁽";
-        if (value >= 20)
-            return "󰁼";
-        if (value >= 10)
-            return "󰁻";
-        return "󰂃";
+        const level = Math.max(0, Math.min(9, Math.floor(value / 10)));
+        return isCharging ? "󰂄" : batteryIcons[level];
     }
 
     function profileIcon(profile) {
-        if (profile === "power-saver")
-            return "󰌪";
-        if (profile === "performance")
-            return "󱐋";
-        return "󰾅";
+        return profile === "power-saver" ? "󰌪" : profile === "performance" ? "󱐋" : "󰾅";
     }
+
     function formatTime(seconds) {
         if (seconds <= 0)
             return "";
@@ -108,13 +89,13 @@ Item {
 
             Primitives.ThemeText {
                 text: `${root.batteryIcon(root.percentage, root.charging)} ${root.percentage}%`
-                color: root.charging ? Shell.Theme.green : root.percentage <= 15 ? Shell.Theme.red : root.percentage <= 30 ? Shell.Theme.peach : Shell.Theme.text
+                color: root.labelColor
             }
 
             Primitives.ThemeText {
                 visible: root.profileAvailable
                 text: root.profileIcon(root.activeProfile)
-                color: root.charging ? Shell.Theme.green : root.percentage <= 15 ? Shell.Theme.red : root.percentage <= 30 ? Shell.Theme.peach : Shell.Theme.text
+                color: root.labelColor
             }
         }
 

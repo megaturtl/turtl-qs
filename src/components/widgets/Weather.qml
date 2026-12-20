@@ -111,7 +111,7 @@ Item {
 
     Shell.BarTooltip {
         target: mouse
-        text: (root.updatedAt ? "Updated at " + Qt.formatTime(root.updatedAt, "HH:mm") + "\n────────────────\n" : "") + "Left · view forecast\nMiddle · refresh"
+        text: (root.updatedAt ? "Updated at " + Qt.formatTime(root.updatedAt, "HH:mm") + "\n" + Shell.Theme.tooltipSeparator + "\n" : "") + "Left · view forecast\nMiddle · refresh"
         hovered: mouse.containsMouse
     }
 

@@ -48,6 +48,7 @@ QtObject {
     readonly property int mprisProgressHeight: 2
     readonly property int mprisProgressInset: 8
 
+    readonly property string tooltipSeparator: "────────────────"
     readonly property int tooltipDelay: 400
     readonly property int batteryPollInterval: 10000
     readonly property int clockInterval: 1000
@@ -62,62 +63,33 @@ QtObject {
     function volumeIcon(value, muted) {
         if (muted)
             return "󰝟";
-        if (value > 0.66)
-            return "󰕾";
-        if (value > 0.33)
-            return "󰖀";
-        return "󰕿";
+        return value > 0.66 ? "󰕾" : value > 0.33 ? "󰖀" : "󰕿";
     }
 
     function brightnessIcon(value) {
-        if (value > 0.66)
-            return "󰃠";
-        if (value > 0.33)
-            return "󰃟";
-        return "󰃞";
+        return value > 0.66 ? "󰃠" : value > 0.33 ? "󰃟" : "󰃞";
     }
 
+    readonly property var rainCodes: [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82]
+    readonly property var snowCodes: [71, 73, 75, 77, 85, 86]
+    readonly property var stormCodes: [95, 96, 97, 99]
+
     function weatherIcon(code, isDay) {
-        switch (code) {
-        case 0:
-        case 1:
+        if (code === 0 || code === 1)
             return isDay ? "" : "";
-        case 2:
+        if (code === 2)
             return isDay ? "" : "";
-        case 3:
+        if (code === 3)
             return "";
-        case 45:
-        case 48:
+        if (code === 45 || code === 48)
             return "";
-        case 51:
-        case 53:
-        case 55:
-        case 56:
-        case 57:
-        case 61:
-        case 63:
-        case 65:
-        case 66:
-        case 67:
-        case 80:
-        case 81:
-        case 82:
+        if (rainCodes.includes(code))
             return "";
-        case 71:
-        case 73:
-        case 75:
-        case 77:
-        case 85:
-        case 86:
+        if (snowCodes.includes(code))
             return "";
-        case 95:
-        case 96:
-        case 97:
-        case 99:
+        if (stormCodes.includes(code))
             return "";
-        default:
-            return "";
-        }
+        return "";
     }
 
     function formatBytes(bytes) {

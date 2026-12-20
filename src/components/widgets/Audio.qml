@@ -30,7 +30,7 @@ Item {
         anchors.fill: parent
         hovered: mouse.containsMouse
         tooltipTarget: mouse
-        tooltipText: ["Device: " + root.description, "Muted: " + (root.muted ? "yes" : "no"), "────────────────", root.mixerAvailable ? "Left · open mixer" : "Mixer unavailable", "Right · toggle mute", "Scroll · adjust volume"].join("\n")
+        tooltipText: ["Device: " + root.description, "Muted: " + (root.muted ? "yes" : "no"), Shell.Theme.tooltipSeparator, root.mixerAvailable ? "Left · open mixer" : "Mixer unavailable", "Right · toggle mute", "Scroll · adjust volume"].join("\n")
 
         Primitives.ThemeText {
             id: label
