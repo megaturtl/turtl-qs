@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import ".." as Shell
 import "../primitives" as Primitives
@@ -7,20 +8,15 @@ Primitives.WidgetShell {
     id: root
 
     contentWidth: content.implicitWidth
-    tooltipText: root.formatCores() + "\n" + Shell.Theme.tooltipSeparator + "\nRAM:  " + Shell.Theme.formatBytes(root.memUsed) + " / " + Shell.Theme.formatBytes(root.memTotal) + "\nSwap: " + Shell.Theme.formatBytes(root.swapUsed) + " / " + Shell.Theme.formatBytes(root.swapTotal)
+    tooltipText: coreText + "\n" + Shell.Theme.tooltipSeparator + "\nRAM:  " + Shell.Theme.formatBytes(memory.used) + " / " + Shell.Theme.formatBytes(memory.total) + "\nSwap: " + Shell.Theme.formatBytes(memory.swapUsed) + " / " + Shell.Theme.formatBytes(memory.swapTotal)
 
     property int overall: 0
-    property var cores: []
-    property int memPercent: 0
+    property string coreText: ""
+    readonly property var memory: parseMemory(memoryFile.text())
+    readonly property int memPercent: memory.total > 0 ? Math.round(memory.used / memory.total * 100) : 0
     property string temperature: "N/A"
-    property real memUsed: 0
-    property real memTotal: 0
-    property real swapUsed: 0
-    property real swapTotal: 0
-    property var previousOverall: null
-    property var previousCores: ({})
+    property var previousCpu: ({})
     property string temperaturePath: ""
-    readonly property string temperatureDiscoveryCommand: "for zone in /sys/class/thermal/thermal_zone*; do\n" + "    type=$(cat \"$zone/type\" 2>/dev/null) || continue\n" + "    case \"$type\" in\n" + "        x86_pkg_temp|cpu-thermal|cpu_thermal|soc_thermal)\n" + "            [ -r \"$zone/temp\" ] && { printf '%s\\n' \"$zone/temp\"; exit 0; }\n" + "            ;;\n" + "    esac\n" + "done\n" + "for hwmon in /sys/class/hwmon/hwmon*; do\n" + "    name=$(cat \"$hwmon/name\" 2>/dev/null) || continue\n" + "    case \"$name\" in\n" + "        coretemp|k10temp|zenpower|cpu_thermal) ;;\n" + "        *) continue ;;\n" + "    esac\n" + "    for input in \"$hwmon\"/temp*_input; do\n" + "        label=$(cat \"${input%_input}_label\" 2>/dev/null)\n" + "        case \"$label\" in\n" + "            \"Package id \"*|Tctl|Tdie|CPU*) printf '%s\\n' \"$input\"; exit 0 ;;\n" + "        esac\n" + "    done\n" + "    for input in \"$hwmon\"/temp*_input; do\n" + "        [ -r \"$input\" ] && { printf '%s\\n' \"$input\"; exit 0; }\n" + "    done\n" + "done\n"
 
     function parseStat(line) {
         const fields = line.trim().split(/\s+/);
@@ -34,6 +30,8 @@ Primitives.WidgetShell {
     }
 
     function percent(current, previous) {
+        if (!previous)
+            return 0;
         const totalDelta = current.total - previous.total;
         const idleDelta = current.idle - previous.idle;
         return totalDelta <= 0 || idleDelta < 0 ? 0 : Math.max(0, Math.round((1 - idleDelta / totalDelta) * 100));
@@ -41,9 +39,8 @@ Primitives.WidgetShell {
 
     function parseMemory(memoryText) {
         const values = {};
-        const lines = memoryText.split("\n");
-        for (let index = 0; index < lines.length; index++) {
-            const match = lines[index].match(/^(MemTotal|MemAvailable|SwapTotal|SwapFree):\s+(\d+)/);
+        for (const line of memoryText.split("\n")) {
+            const match = line.match(/^(MemTotal|MemAvailable|SwapTotal|SwapFree):\s+(\d+)/);
             if (match)
                 values[match[1]] = Number(match[2]) * 1024;
         }
@@ -59,41 +56,27 @@ Primitives.WidgetShell {
     }
 
     function updateCpu(cpuText) {
-        let aggregate = null;
-        const coreStats = {};
-        const percentages = [];
+        const samples = {};
+        let text = "";
+        let coreCount = 0;
         for (const line of cpuText.split("\n")) {
-            const match = /^cpu(\d+)?\s/.exec(line);
+            const match = /^(cpu\d*)\s/.exec(line);
             if (!match)
                 continue;
-            const sample = parseStat(line);
-            const id = match[1];
-            if (id === undefined) {
-                aggregate = sample;
-            } else {
-                const previous = previousCores[id];
-                percentages.push({
-                    id,
-                    usage: previous ? percent(sample, previous) : 0
-                });
-                coreStats[id] = sample;
-            }
+            const name = match[1];
+            samples[name] = parseStat(line);
+            if (name === "cpu")
+                continue;
+            if (coreCount > 0)
+                text += coreCount % 2 ? "  " : "\n";
+            text += `Core ${name.slice(3)}: ${percent(samples[name], previousCpu[name])}%`;
+            coreCount++;
         }
-        if (!aggregate)
+        if (!samples.cpu)
             return;
-        overall = previousOverall ? percent(aggregate, previousOverall) : 0;
-        cores = percentages;
-        previousOverall = aggregate;
-        previousCores = coreStats;
-    }
-
-    function updateMemory(memoryText) {
-        const memory = parseMemory(memoryText);
-        memUsed = memory.used;
-        memTotal = memory.total;
-        swapUsed = memory.swapUsed;
-        swapTotal = memory.swapTotal;
-        memPercent = memTotal > 0 ? Math.round(memUsed / memTotal * 100) : 0;
+        overall = percent(samples.cpu, previousCpu.cpu);
+        coreText = text;
+        previousCpu = samples;
     }
 
     function updateTemp(rawTemperature) {
@@ -115,18 +98,6 @@ Primitives.WidgetShell {
 
     function pad3(value) {
         return String(value).padStart(3);
-    }
-    function formatCores() {
-        const lines = [];
-        for (let index = 0; index < cores.length; index += 2) {
-            const first = cores[index];
-            const second = cores[index + 1];
-            let line = `Core ${first.id}: ${first.usage}%`;
-            if (second)
-                line += `  Core ${second.id}: ${second.usage}%`;
-            lines.push(line);
-        }
-        return lines.join("\n");
     }
 
     Row {
@@ -159,12 +130,11 @@ Primitives.WidgetShell {
     FileView {
         id: memoryFile
         path: "/proc/meminfo"
-        onTextChanged: root.updateMemory(text())
     }
 
     Process {
         id: temperaturePathProcess
-        command: ["sh", "-c", root.temperatureDiscoveryCommand]
+        command: ["sh", Quickshell.shellPath("helpers/temperature-path.sh")]
         stdout: StdioCollector {
             onStreamFinished: root.temperaturePath = text.trim()
         }
