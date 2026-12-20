@@ -7,14 +7,15 @@ import "../primitives" as Primitives
 Primitives.WidgetShell {
     id: root
 
-    property var devices: Networking.devices ? Networking.devices.values : []
-    property var wiredDevice: findConnectedDeviceOfType(DeviceType.Wired)
-    property var wifiDevice: findConnectedDeviceOfType(DeviceType.Wifi)
     property string defaultRouteInterface: ""
-    property var activeDevice: findConnectedDevice(defaultRouteInterface) || wiredDevice || wifiDevice
-    property string interfaceName: activeDevice ? activeDevice.name : ""
-    property var connectedNetwork: findConnectedNetwork(activeDevice && activeDevice.type === DeviceType.Wifi ? activeDevice : null)
-    property string connectionType: activeDevice && activeDevice.type === DeviceType.Wired ? "wired" : connectedNetwork ? "wifi" : "offline"
+    readonly property var activeDevice: selectDevice(Networking.devices?.values ?? [], defaultRouteInterface)
+    readonly property string interfaceName: activeDevice?.name ?? ""
+    readonly property var connectedNetwork: {
+        if (activeDevice?.type !== DeviceType.Wifi)
+            return null;
+        return (activeDevice.networks?.values ?? []).find(network => network?.connected) ?? null;
+    }
+    readonly property string connectionType: activeDevice?.type === DeviceType.Wired ? "wired" : connectedNetwork ? "wifi" : "offline"
     property string ipAddress: ""
     property real rxRate: 0
     property real txRate: 0
@@ -35,38 +36,20 @@ Primitives.WidgetShell {
         return `${network.name} · ${root.interfaceName}${ipLine}\nSignal: ${signal}%`;
     }
 
-    function findConnectedDevice(name) {
-        if (!name)
-            return null;
-        const currentDevices = devices || [];
-        for (let index = 0; index < currentDevices.length; index++) {
-            const device = currentDevices[index];
-            if (device && device.name === name && device.connected)
+    function selectDevice(devices, route) {
+        let wired = null;
+        let wifi = null;
+        for (const device of devices) {
+            if (!device?.connected)
+                continue;
+            if (route && device.name === route)
                 return device;
+            if (!wired && device.type === DeviceType.Wired)
+                wired = device;
+            else if (!wifi && device.type === DeviceType.Wifi)
+                wifi = device;
         }
-        return null;
-    }
-
-    function findConnectedDeviceOfType(type) {
-        const currentDevices = devices || [];
-        for (let index = 0; index < currentDevices.length; index++) {
-            const device = currentDevices[index];
-            if (device && device.type === type && device.connected)
-                return device;
-        }
-        return null;
-    }
-
-    function findConnectedNetwork(device) {
-        if (!device || !device.networks)
-            return null;
-
-        const networks = device.networks.values || [];
-        for (let index = 0; index < networks.length; index++) {
-            if (networks[index] && networks[index].connected)
-                return networks[index];
-        }
-        return null;
+        return wired ?? wifi;
     }
 
     function wifiIcon(strength) {
@@ -89,11 +72,6 @@ Primitives.WidgetShell {
         return text + "BKM"[unit];
     }
 
-    function refreshTraffic() {
-        if (interfaceName.length > 0 && !trafficProcess.running)
-            trafficProcess.exec(["cat", "/proc/net/dev"]);
-    }
-
     function consumeTraffic(output) {
         if (interfaceName.length === 0)
             return;
@@ -105,12 +83,10 @@ Primitives.WidgetShell {
         const received = Number(fields[0]);
         const sent = Number(fields[8]);
         const now = Date.now();
-        if (previousSampleMs > 0) {
-            const seconds = (now - previousSampleMs) / 1000;
-            if (seconds > 0) {
-                rxRate = Math.max(0, received - previousRx) / seconds;
-                txRate = Math.max(0, sent - previousTx) / seconds;
-            }
+        const seconds = (now - previousSampleMs) / 1000;
+        if (previousSampleMs > 0 && seconds > 0) {
+            rxRate = Math.max(0, received - previousRx) / seconds;
+            txRate = Math.max(0, sent - previousTx) / seconds;
         }
         previousRx = received;
         previousTx = sent;
@@ -145,21 +121,6 @@ Primitives.WidgetShell {
         }
     }
 
-    function refreshDefaultRoute() {
-        if (!routeProcess.running)
-            routeProcess.running = true;
-    }
-
-    function completeDefaultRouteRefresh(code, status, output) {
-        if (code !== 0 || status !== 0)
-            return;
-        try {
-            defaultRouteInterface = JSON.parse(output).find(route => route.dev)?.dev ?? "";
-        } catch (_) {
-            // Keep the last successful sample on invalid output.
-        }
-    }
-
     onInterfaceNameChanged: {
         ipAddress = "";
         addressRequestInterface = "";
@@ -169,7 +130,8 @@ Primitives.WidgetShell {
         rxRate = 0;
         txRate = 0;
         refreshAddress();
-        refreshTraffic();
+        if (interfaceName)
+            trafficFile.reload();
     }
 
     Primitives.ThemeText {
@@ -192,14 +154,21 @@ Primitives.WidgetShell {
         stdout: StdioCollector {
             id: routeOutput
         }
-        onExited: (code, status) => root.completeDefaultRouteRefresh(code, status, routeOutput.text)
+        onExited: (code, status) => {
+            if (code !== 0 || status !== 0)
+                return;
+            try {
+                root.defaultRouteInterface = JSON.parse(routeOutput.text).find(route => route.dev)?.dev ?? "";
+            } catch (_) {
+                // Keep the last successful sample on invalid output.
+            }
+        }
     }
 
-    Process {
-        id: trafficProcess
-        stdout: StdioCollector {
-            onStreamFinished: root.consumeTraffic(text)
-        }
+    FileView {
+        id: trafficFile
+        path: "/proc/net/dev"
+        onLoaded: root.consumeTraffic(text())
     }
 
     Process {
@@ -223,14 +192,14 @@ Primitives.WidgetShell {
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: root.refreshDefaultRoute()
+        onTriggered: if (!routeProcess.running)
+            routeProcess.running = true
     }
 
     Timer {
         interval: Shell.Theme.networkTrafficInterval
         running: root.interfaceName.length > 0
         repeat: true
-        triggeredOnStart: true
-        onTriggered: root.refreshTraffic()
+        onTriggered: trafficFile.reload()
     }
 }
