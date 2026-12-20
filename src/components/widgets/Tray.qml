@@ -4,18 +4,13 @@ import Quickshell.Services.SystemTray
 import ".." as Shell
 import "../primitives" as Primitives
 
-Item {
+Primitives.Bubble {
     id: root
 
     implicitWidth: trayRow.implicitWidth + Shell.Theme.bubblePadding * 2
     implicitHeight: Shell.Theme.widgetHeight
     property var hoveredItem: null
-    property bool itemHovered: false
-    Primitives.Bubble {
-        id: bubble
-        anchors.fill: parent
-        hovered: hoverHandler.hovered
-    }
+    hovered: hoverHandler.hovered
 
     HoverHandler {
         id: hoverHandler
@@ -46,15 +41,14 @@ Item {
                 }
 
                 MouseArea {
-                    id: mouse
                     anchors.fill: parent
                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                     hoverEnabled: true
-                    onEntered: {
-                        root.hoveredItem = trayItem.modelData;
-                        root.itemHovered = true;
+                    onEntered: root.hoveredItem = trayItem.modelData
+                    onExited: {
+                        if (root.hoveredItem === trayItem.modelData)
+                            root.hoveredItem = null;
                     }
-                    onExited: root.itemHovered = false
                     onClicked: function (mouse) {
                         const point = root.QsWindow.itemPosition(trayItem);
                         if (mouse.button === Qt.LeftButton) {
@@ -77,8 +71,8 @@ Item {
         }
     }
     Shell.BarTooltip {
-        target: bubble
+        target: root
         text: root.hoveredItem ? (root.hoveredItem.tooltipTitle + (root.hoveredItem.tooltipDescription ? "\n" + root.hoveredItem.tooltipDescription : "")) : ""
-        hovered: root.itemHovered
+        hovered: root.hoveredItem !== null
     }
 }
